@@ -1,0 +1,36 @@
+name: Deploy to Azure VM
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Basic check
+        run: |
+          test -f index.html
+          grep -q "<html" index.html
+          echo "index.html looks valid"
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ${{ secrets.VM_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Copy site to VM
+        run: scp index.html ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/var/www/html/index.html
+
+      - name: Verify deployment
+        run: curl -fs http://${{ secrets.VM_HOST }} | grep "Deployed by GitHub Actions"
